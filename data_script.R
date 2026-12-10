@@ -1,7 +1,8 @@
 # -----------------------------------------------------------------------------
 # AI Disclaimer:
-# Portions of this extraction script and joins were created with
-# the aid of Google Gemini Edu 4 Hydrogen at the direction of the author.
+# Portions of this extraction script in sections 4, 6, and 9 and joins were created with
+# the aid of Google Gemini Edu 4 Hydrogen at the direction of the author, as disclosed
+# in the project check-in with Prof. Williams.
 # DHS variables/indices were created and updated by the author as per
 # the DHS STANDARD RECODE MANUAL.
 # -----------------------------------------------------------------------------
@@ -24,7 +25,6 @@ set_rdhs_config(
   email   = "gag103@georgetown.edu",
   project = "Data Science for Public Policy Final Project — Drought Exposure and Child Stunting"
 )
-
 
 # -----------------------------------------------------------------------------
 # 2. Choose surveys
@@ -207,9 +207,9 @@ gps <- map(shp_files, \(f) st_read(f, quiet = TRUE) |>
 # -----------------------------------------------------------------------------
 # 7. SPEI drought: monthly value at every cluster
 # -----------------------------------------------------------------------------
-spei <- rast("data/spei01.nc", subds = "spei")     # monthly, 0.5 deg, 1901-2024
-spei <- spei[[time(spei) >= as.Date("2005-01-01")]] # covers all children's windows
-spei <- crop(spei, ext(-20, 55, -36, 28))           # Sub-Saharan Africa box
+spei <- rast("data/spei01.nc", subds = "spei")        # monthly, 0.5 deg, 1901-2024
+spei <- spei[[time(spei) >= as.Date("2005-01-01")]]   # covers all children's windows
+spei <- crop(spei, ext(-20, 55, -36, 28))             # Sub-Saharan Africa box
 
 spei_pts <- terra::extract(spei, vect(gps), ID = FALSE)
 names(spei_pts) <- format(time(spei), "%Y-%m")
