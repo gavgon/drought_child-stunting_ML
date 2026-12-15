@@ -10,7 +10,7 @@ library(parsnip)
 # 1. Load & clean data
 # Data is created from data_script_cluster.R
 # -----------------------------------------------------------------------------
-clusters <- read_rds("clusters.rds")
+clusters <- read_rds("data/analysis/clusters.rds")
 # Models cannot use a missing outcome, so drop clusters without a stunting share.
 clusters <- clusters |>
   filter(!is.na(share_stunted))
@@ -155,5 +155,22 @@ rmse_vec(cluster_test$share_stunted,
 
 
 
+# -----------------------------------------------------------------------------
+# 7. Region-level check
+# -----------------------------------------------------------------------------
+# Average the held-out predictions and observed shares up to DHS regions (v024), weighting clusters by number of children. Averaging cancels much of the sampling noise in small clusters.
+baseline_value <- mean(cluster_train$share_stunted)
 
+region_check <- augment(lasso_test) |>          # cluster_test + .pred
+  group_by(cc, region_id) |>
+  summarise(obs    = weighted.mean(share_stunted, n_kids),
+            pred   = weighted.mean(.pred, n_kids),
+            n_kids = sum(n_kids),
+            .groups = "drop") |>
+  mutate(baseline = baseline_value)
 
+nrow(region_check)                                     # regions scored
+count(region_check, cc)                                # regions per test country
+rmse(region_check, truth = obs, estimate = pred)       # model
+rmse(region_check, truth = obs, estimate = baseline)   # baseline
+rsq(region_check,  truth = obs, estimate = pred)
