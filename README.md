@@ -23,7 +23,7 @@ The top level documents included in this repo are:
 
 - **final presentation file link here**: The final report presentation.
 
-- **[drought_child-stunting_report.qmd](https://github.com/gavgon/drought_child-stunting_ML/blob/main/drought_child-stunting_report.qmd)**:The Quarto document which produces the report.
+- **[drought_child-stunting_report.qmd](https://github.com/gavgon/drought_child-stunting_ML/blob/main/drought_child-stunting_report.qmd)**: The Quarto document which produces the report.
 
 - **[data_codebook_drought_exposure_and_child_stunting_ssa.md](https://github.com/gavgon/drought_child-stunting_ML/blob/main/data_codebook_drought_exposure_and_child_stunting_ssa.md)**: A codebook detailing the variables included in our final model, as well as legacy variables from previous models.
 
@@ -76,9 +76,9 @@ Aside from the top level documents, the repo is organized with the following fol
     
     - **gavin_eda.qmd**: Exploratory data analysis conducted during the proposal phase
     
-    - **project-proposal.pdf**: The official project proposal.
+    - **project-proposal-2.pdf**: The official project proposal.
     
-    - **project-proposal.qmd**: The Quarto document which produces the proposal.
+    - **project-proposal-2.qmd**: The Quarto document which produces the proposal.
 
 ## How to Reproduce the Analysis
 
