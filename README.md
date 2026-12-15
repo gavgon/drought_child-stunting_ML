@@ -60,7 +60,7 @@ Aside from the top level documents, the repo is organized with the following fol
     
     - **cooper-et-al-2019-mapping-the-effects-of-drought-on-child-stunting.pdf**: Used as inspiration for how to spatially compare the data relative to stunting.
 
-- **[legacy_resources](https://github.com/gavgon/drought_child-stunting_ML/tree/main/legacy_resources)**: Contains legacy resources from previously attempted models which had already been committed to Github.
+- **[legacy_resources](https://github.com/gavgon/drought_child-stunting_ML/tree/main/legacy_resources)**: Contains legacy resources from previously attempted models which had already been committed to Github and outlines.
   
   - **ML_KNN_script_bad.R**: A machine learning script which largely failed due to stratification
   
@@ -68,7 +68,7 @@ Aside from the top level documents, the repo is organized with the following fol
   
   - **final_project_outline.html**: A draft of the final project report.
   
-  - **final_project_outline.qmd**: The Quarto document which produced the draft proposal.
+  - **final_project_outline.qmd**: The Quarto document which produced the draft final project report.
   
   - **stretch_assignment07.qmd**: Class stretch exercise where data visualizations were originally created, models were tried and rejected, and more exploratory data analysis was tried.
   
