@@ -21,7 +21,9 @@ The top level documents included in this repo are:
 
 - **[drought_child-stunting_report.html](https://github.com/gavgon/drought_child-stunting_ML/blob/main/drought_child-stunting_report.html)**: The final report, detailing motivation, methodology, results, discussion, and references.
 
-- **final presentation file link here**: The final report presentation.
+- **[Drought_and_Child_Stunting_Slides.pptx](https://github.com/gavgon/drought_child-stunting_ML/blob/main/Drought_and_Child_Stunting_Slides.pptx)**: The final report powerpoint presentation.
+
+- **[Drought_and_Child_Stunting_Slides.pdf](https://github.com/gavgon/drought_child-stunting_ML/blob/main/Drought_and_Child_Stunting_Slides.pdf)**: The final report presentation as a PDF.
 
 - **[drought_child-stunting_report.qmd](https://github.com/gavgon/drought_child-stunting_ML/blob/main/drought_child-stunting_report.qmd)**: The Quarto document which produces the report.
 
