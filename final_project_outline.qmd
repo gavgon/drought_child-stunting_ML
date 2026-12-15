@@ -1,12 +1,13 @@
 ---
-title: "Final Project Outline"
-subtitle: "Drought Exposure and Childhood Stunting"
-author: "Abhinav Dutt, Gavin Gondalwala, Zheng Gu"
+title: "Drought, Agriculture, and Geography:"
+subtitle: "Can we predict childhood stunting in Sub-saharan Africa to decide where to send aid?"
+author: "Abhinav Dutt, Gavin Gondalwala, & Zheng Gu"
 format:
   html:
     embed-resources: true
     code-line-numbers: true
     code-fold: show
+    toc: true
 editor: source
 editor_options: 
   chunk_output_type: console
@@ -14,24 +15,249 @@ execute:
   warning: false
 urlcolor: blue
 ---
-
-## Quarto
-
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
-
-## Running Code
-
-When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
-
 ```{r}
-1 + 1
+#| label: libraries
+# Load libraries for visualizations
+library(tidyverse)
+
+# Load data
+# Results is a data file created from our initial exploratory visualizations. The underlying data is kids_merged. This code is available in Assignment 7's stretch exercise, and in the legacy_resources subrepo.
+results <- load("/Volumes/GAV--MAC/Project_Data/PPOL-670_Final-Project/drought_child-stunting_ML/data/results.RData")
 ```
 
-You can add options to executable code like this 
+# Motivation
+Child stunting is an important public health concern and a useful indicator for identifying children who may need nutritional support. In our analytic sample of 170,155 children, about 32% meet the stunting cutoff of a height-for-age z-score below −2 (de Onis & Branca, 2016). The distribution shows that many children fall below this threshold, while the cluster map suggests that stunting rates vary across locations. DHS surveys also cover different countries in different years, leaving gaps in when and where data are available.
+
+These patterns motivate a model that uses information on children, geography, drought, and crops to identify children and communities at higher risk. Reliable predictions could help governments and health programs prioritize screening and plan where to direct limited resources. The model is intended to support screening and planning.
 
 ```{r}
-#| echo: false
-2 * 2
+#| label: height_distribution
+# Distribution of heights
+med_haz <- median(kids_train$haz, na.rm = TRUE)
+
+kids_train |>
+  ggplot() +
+  geom_density(aes(x = haz), kernel = "gaussian") +
+  geom_vline(xintercept = med_haz, linetype = "dashed", color = "grey") +
+  geom_vline(xintercept = -2, color = "firebrick") +
+  annotate("text", x = -2.1, y = 0.02, label = "Stunted (< −2)", hjust = 1) +
+  scale_x_continuous(breaks = seq(-6, 6, by = 1)) +
+  labs(
+    x = "Height-for-age z-score",
+    y = "Density",
+    title = "Height-for-age Z-score across SSA",
+    subtitle = "0 is the global median and −2 is the stunting cutoff",
+    caption = "Source: Demographic and Health Surveys Program"
+    ) +
+  theme_minimal()
 ```
 
-The `echo: false` option disables the printing of code (only output is displayed).
+The curve shows the distribution of children's height-for-age Z-scores. The red line at −2 marks the stunting cutoff; children to its left are classified as stunted. The dashed line marks the sample median, which is also below zero. About **32%** of children in the analytic sample fall below the cutoff.
+
+```{r}
+#| label: countries_included
+# Countries included per year
+kids_train |>
+  group_by(cc) |>
+  summarise(year = min(v007)) |>
+  ggplot(aes(x = year, group = cc)) +
+  geom_bar(fill = "purple", color = "darkblue" ) +
+  scale_x_continuous(breaks = seq(2012, 2025, by = 1)) +
+  geom_text(aes(label = cc), stat = "count",
+            position = position_stack(vjust = 0.5), size = 3, color = "white") +
+  labs(x = "Survey start year",
+       y = "Number of countries",
+       title = "Countries included in each DHS Survey year",
+       caption = "Source: Demographic and Health Surveys Program",
+       ) +
+  theme_minimal()
+```
+
+Each bar shows which countries have a survey in that year, and the labels identify them by country code. Survey coverage varies by year, with the most countries represented in 2023. This shows that the data provide coverage across multiple years, but not evenly across time.
+
+```{r}
+#| label: cluster_distribution
+# Cluster-level stunting share; DHS GPS displacement means this is exploratory.
+kids_train |>
+  group_by(kr_file, cluster_id, LATNUM, LONGNUM) |>
+  summarise(stunting_share = mean(stunted == "yes"), .groups = "drop") |>
+  ggplot(aes(x = LONGNUM, y = LATNUM, color = stunting_share)) +
+  geom_point(alpha = 0.65, size = 1.4) +
+  coord_quickmap() +
+  scale_color_viridis_c(labels = scales::label_percent()) +
+  labs(
+    x = "Longitude", y = "Latitude", color = "Stunted",
+    title = "Child stunting share by DHS cluster",
+    subtitle = "Training data; GPS locations are displaced for confidentiality",
+    caption = "Source: Demographic and Health Surveys Program"
+  ) +
+  theme_minimal()
+```
+
+Each dot represents a DHS cluster, and its color shows the share of children classified as stunted there. The map suggests that stunting rates vary across locations with concentrations in central Africa, the Horn of Africa, and the Bight of Biafra. DHS coordinates are displaced for confidentiality, so treat the pattern as a broad exploratory view rather than a precise map of communities or populations.
+
+# Methodology
+## Data
+We use three sources. Child outcomes come from the DHS Children's Recode (KR) files, and cluster locations come from the matching DHS GPS (GE) files, both pulled with `rdhs`. For each Sub-Saharan African country, we kept the most recent standard DHS from 2010 or later that released GPS data, which gives us 31 surveys. We opted for 2010 as a starting point because it keeps every survey within about a decade of our cropland data and limits us to DHS-6 and later surveys, which define variables the same way. Drought comes from SPEIbase v2.11, a monthly 0.5° grid of the Standardized Precipitation-Evapotranspiration Index (`spei01`) that runs through December 2024. Cropland comes from MapSPAM 2020, which reports harvested area by crop on a roughly 9 km grid.
+
+### Why clusters
+The essential policy question is to identify the region where children have the highest possibility of getting stunted, so the government can allocate resources such as food aid. We care more about the regional stunting rate for this model, not the probability of an individual child being stunted. The DHS samples households in clusters (villages or neighborhoods) and gives one GPS point per cluster, so every child in a cluster has the same location, drought history, and cropland. That makes the cluster the smallest unit we can link to environmental data. Predicting at the child level would also require details, like birth dates, that a planner wouldn't have for kids who aren't born yet.
+
+### How we built the data
+`data_script_survey.R` builds the child-level file (`kids_merged.rds`):
+
+1. We pulled the variables we needed from each KR file, stacked the surveys, and kept living children with a valid height-for-age score. DHS extracts cover children under 5. We gave each child a `cluster_id` from the country code and cluster number (`v001`).
+2. We stacked the GE shapefiles, dropped clusters with missing coordinates (coded 0,0), and built the same `cluster_id` from `DHSCC` (country code) and `DHSCLUST`. The GE file is the base for every spatial join and also gives us elevation (`ALT_DEM`) and urban/rural status.
+3. We attached cropland from MapSPAM to each cluster's GPS point.
+4. We inner-joined children to GPS (dropping children without a location) and then left-joined cropland, both on `cluster_id`.
+
+`data_script_cluster.R` then collapses that file to one row per cluster (`clusters.rds`). It takes each cluster's coordinates and median interview month, pulls monthly SPEI at each point, builds the drought window, and computes the outcome for children under 2 in line with our nutrition aid in the first 1,000 days goal.
+
+### Raster data and resolution
+We handled all rasters with `terra`. We didn't pick a resolution so much as work around two constraints: SPEI only comes at 0.5° (about 55 km), and DHS shifts cluster coordinates up to 2 km (urban) or 5 km (rural, with 1% up to 10 km) for privacy.
+
+- SPEI: We read the `netCDF` file as a stack of monthly layers starting in January 2006, pulled the value of the cell each cluster falls in for every month, and reshaped it into a cluster-by-month table. We converted each month to DHS century-month codes so it lines up with interview dates. Since SPEI cells are much larger than the displacement, a point extraction works fine.
+- MapSPAM: MapSPAM comes as a CSV of grid points, so we rebuilt it as a raster at its native 1/12° resolution, treating cells with no record as zero cropland. Because these cells are small enough that a displaced point could land in the wrong one, we averaged cropland within a 10 km buffer around each cluster, which covers the largest displacement. We measured total cropland, staple crops, rainfed cropland, and the rainfed share. MapSPAM is a 2020 snapshot, so we treat cropland as a fixed feature of a place.
+- Elevation: We used `ALT_DEM` from the GE files instead of the survey's altitude variable (`v040`), which was missing in 4 of 31 surveys.
+
+### Drought window and lead time
+We originally measured drought over each child's own life stages (in utero, year 1, year 2). Since a planner can't know a future child's birth date, we switched to calendar windows based on each cluster's interview month.
+
+- 33-month window: This matches the first 1,000 days (9 months in utero plus the first 2 years), when nutrition interventions matter most for physical development (Salim Ahmed Salim & Hadju, 2026).
+- 6-month lead: The window ends 6 months before the interview (months 7 to 39 before it). This way, the model only uses drought data a planner would already have, leaving time to get aid in place. It also makes sense biologically, since drought and the food shortages resulting from it has a long-term impact on stunted growth in children.
+
+Because each window counts back from that cluster's own interview, surveys from different years get drought data from the corresponding years. All lags are set in the cluster script; the ML script uses the drought variables as they are.
+
+### SPEI mean, share, and minimum
+SPEI is a standardized score of each month's water balance (precipitation minus potential evapotranspiration) relative to that location's long-run average for the same month, so 0 is normal, negative values are drier than usual, and values below −1 indicate moderate or worse drought (Vicente-Serrano et al., 2010). We summarized each window three ways because dryness can show up in different patterns. Mean SPEI captures average dryness, but one bad month can be canceled out by wet ones. Drought share (months below −1) captures the frequency with which a location experienced drought. Minimum SPEI captures the worst single month, since one failed season can hurt food supply even when the average looks normal. We included all three and let LASSO sort out which ones mattered.
+
+### HAZ and share stunted
+DHS computes height-for-age against the WHO Child Growth Standards and stores it in `hw70` (×100), so we divided by 100 to get `HAZ` and coded a child as stunted (1) if `HAZ` was below −2, the WHO cutoff, and 0 otherwise.
+
+We kept children under 24 months, since their whole lives fall in the first 1,000 days. For each cluster, `share_stunted` is the weighted mean of those 0s and 1s using the DHS sample weight (`v005` / 1,000,000 to restore the weight from the implied decimal places it is stored with), which gives the share of under-2s who are stunted. Since clusters only have about 3 to 5 kids measured under-2s, these shares are noisy.
+
+### Exclusions
+- Surveys: pre-2010 surveys (Ondo State 1986, Sudan 1989–90, CAR 1994–95, Eswatini 2006–07, São Tomé 2008–09) and surveys without GPS (Congo, Kenya's latest, Liberia, Madagascar).
+- Children: children who died, children without a height-for-age score or with a flagged one (`hw70` ≥ 9990), and children in clusters without coordinates. For the outcome, we kept only under-2s and dropped clusters that had none.
+- Variables: anything measured alongside or derived from height (other z-scores, the child's height and weight, growth monitoring), to avoid leaking the outcome into the predictors.
+- Rwanda 2025: kept, even though interviews ran past the end of SPEI. With the 6-month lead, its later clusters lose at most 3 months of their window.
+
+## ML Strategy
+### Setup
+We predict `share_stunted` using elevation, urban/rural status, the three drought measures, and the four cropland measures. We excluded latitude and longitude so the model cannot simply memorize locations. Essentially, a country should be able to plug in its own drought and crop data and get a prediction, so we tested the model on countries it had never seen. We split by country (`group_initial_split()`, about 75% of countries for training) and tuned with 5-fold cross-validation, also grouped by country. Grouped splits need a stratum that's the same for every row in a country, so we put countries into quartiles by average stunting and stratified on those. That way, high- and low-stunting countries show up on both sides.
+
+We measure performance with RMSE, which is in share units (0.10 means predictions miss by about 10 percentage points), and compare it to a baseline that predicts the training average everywhere. Since cluster shares are noisy, we also average test predictions up to DHS regions (`v024`), which smooths out that noise and is closer to the level where aid actually gets allocated.
+
+#### Why not logistic regression
+Our first model (`ML_script.R`) predicted whether each child was stunted, a yes/no outcome, so we used a penalized logistic regression (linear LASSO failed because it needs a numeric outcome). We moved away from it for two reasons. First, the child-level setup relied on birth dates, which led us to redesign around places. Second, once our outcome became the share stunted, a number between 0 and 1, linear regression was the natural fit. We could have turned the share into a yes/no "high burden" flag (for example, 30% or more stunted) and kept logistic, but then a cluster at 29% would look the same as one at 0%.
+
+#### Why LASSO
+We weren't sure all of our predictors would be useful, and several are closely related (the three drought measures especially). LASSO adds a penalty on the size of the coefficients, which shrinks all of them toward zero and sets the weakest to exactly zero. That makes it a form of variable selection, and tuning the penalty with country-grouped cross-validation guards against overfitting to the training countries. We tuned the penalty with cross-validation, picked the one with the lowest RMSE, and compared it to a regular linear regression. We standardized all predictors first so the penalty treats them equally. One caveat: when predictors are highly correlated, LASSO tends to keep one and zero out the rest somewhat arbitrarily. A zero means the variable didn't add anything beyond the ones that were kept, not that it's unrelated to stunting.
+
+#### Imputation: median to KNN
+A few clusters have missing predictors. All three drought measures go missing together when a cluster falls in an SPEI cell with no data (usually water or coastline), some elevations are coded 9999, and the rainfed share is undefined where there's no cropland nearby.
+
+Our first model used median imputation, which gives every missing value the same training median. That's simple, but it means a highland farming cluster and a lowland urban one get identical drought values. For the cluster model, we switched to KNN imputation, which fills a missing value with the average from the most similar training clusters based on their other predictors (elevation, urban/rural, and cropland). Both are built into the recipe, so they only learn from training countries. Since few clusters have missing values, we expect this choice to have little effect on the results.
+
+# Results
+## The short version
+Our model can't predict stunting among children under 2 in individual villages any better than the sample average. It does modestly better for whole regions, but that skill comes from altitude and urban/rural status, not from drought. Recent drought adds little to predicting stunting across countries, and in our data its raw relationship even runs the wrong way. The most useful findings are about why: most village-level variation is sampling noise, and drought varies mainly between countries, so it is tangled up with geography.
+
+## Key results
+### 1. Village (cluster) level: no better than the average
+On the held-out countries, the lasso cuts error by just 0.6% compared with predicting the training average everywhere (RMSE 0.2930 vs. 0.2947), and it explains 1.6% of the variation.
+
+| Model | CV RMSE (training countries) | CV R^2^ | Test RMSE (held-out countries) | Test R^2^ |
+|:------|:----------------------------:|:-------:|:------------------------------:|:---------:|
+| Baseline: training mean | 0.2783 | — | 0.2947 | — |
+| OLS, 9 predictors | 0.2732 | 0.036 | 0.2944 | 0.013 |
+| Lasso, 9 predictors (penalty 0.006) | 0.2731 | 0.034 | 0.2930 | 0.016 |
+
+*The CV baseline is computed inside each fold from that fold's training countries, so each column compares like with like.*
+
+### 2. Region level: modestly better than the average
+Averaging the same predictions over the 68 DHS regions in the 8 held-out countries, the model's error is 10% below the baseline (RMSE 0.0847 vs. 0.0946), and it explains 21% of the variation between regions. With only 8 test countries, this gain is suggestive rather than conclusive.
+
+### 3. Where children live matters; drought adds little
+The lasso kept four of nine predictors. Urban status and elevation do most of the work, and the one drought variable it kept points the opposite way from our hypothesis.
+
+| Predictor | Lasso coefficient (pp per SD) | What it means | Raw data |
+|:----------|:-----------------------------:|:--------------|:---------|
+| Urban (vs. rural) | −3.5 | Less stunting in urban clusters | 21% urban vs. 29% rural |
+| Elevation | +3.1 | More stunting at higher elevation | 23% below 500 m; 29–34% above |
+| Worst drought month (`spei_min_1000d`) | +1.2 | A *milder* worst month goes with *more* stunting | Driest third: 23%; wettest third: 29% |
+| Staple crop area | +0.6 | Slightly more stunting where staples are grown | Correlation 0.05 |
+| Mean SPEI, drought share, cropland, rainfed area, rainfed share | 0 | Dropped | All correlations below 0.08 |
+
+*Predictors are standardized, so each coefficient is the change in percentage points per standard deviation. Every effect is small.*
+
+### 4. Most variation between villages is noise
+About 85% of the variation in cluster stunting shares is what chance alone would produce, given how few children each cluster measures. Once that noise is removed, most real differences lie between regions and countries:
+
+| Level | Share of observed variance | Share after removing noise |
+|:------|:--------------------------:|:--------------------------:|
+| Between countries | 5% | ~35% |
+| Between regions within a country | 6% | ~43% |
+| Between clusters within a region | 89% | ~22% |
+
+### 5. Stunting is common and very uneven
+About 26% of children under 2 in our sample are stunted. Country averages range from 16–18% in Ghana, Senegal, Namibia and Gambia to 35–36% in Angola, DR Congo and Lesotho, and 45% in Burundi. *(These are child-weighted averages of cluster shares, not official DHS prevalence figures.)*
+
+## Policy takeaways
+Our results don't support a drought-triggered early-warning model for stunting. They do support targeting prevention at the regional level, toward rural and highland areas with a persistently high burden.
+
+- Target regions, not villages. The model has some skill at ranking regions in countries it has never seen, and none for individual clusters. That matches how food aid is usually allocated, by province or district.
+- Don't shift resources on drought indices alone. Drought over the first 1,000 days, measured 6 months ahead, contributed little to predictions across countries.
+- Focus on chronic burden. Stunting builds up slowly. Programs for pregnant women and children under 2 in persistently high-burden regions fit the evidence better than responses to short-term weather.
+- Start with the simplest tool. Altitude and urban/rural status carry most of the model's predictive weight, and most countries already have recent DHS regional stunting estimates. Our model adds little beyond those, so it isn't ready to be used for targeting.
+- Drought may still matter in other ways. We tested one setup: stunting, across countries, 6 months ahead. Drought could still affect stunting within the same places over time, or faster-moving outcomes like wasting. Testing that needs a different design.
+
+## Discussion
+### Why the village level fails
+Clusters are tiny. The median cluster has 4 measured children under 2, 2,378 clusters (14%) have just one, and 46% of clusters have a stunting share of exactly 0 or 1. In a cluster of 4 children with a true rate of 25%, the observed share could easily be 0%, 25% or 50%, depending on who happened to be measured.
+
+To size this, we treated each cluster's stunted count as a binomial draw from its region's rate. Sampling noise alone then has a variance of about 0.068, against a total of 0.080. Nearly all of the within-region variation (about 96%) is what noise would produce, and the real variation has a standard deviation of about 11 percentage points.
+
+This is a rough estimate. It ignores survey weights and the DHS sampling design, both of which make true noise *larger*, so the real within-region share is, if anything, below 22%. The practical upshot is that cluster-level RMSE and R^2^ mostly measure noise. Region-level scoring is the more informative test because averaging cancels much of that noise. The decomposition shows where the variation sits, not why. Regional policies and programs are a plausible explanation that we didn't test.
+
+### Why the drought sign is backwards
+The positive drought coefficient reflects where droughts happened, not what drought does. Two-thirds of the variance in drought share, and three-quarters in mean SPEI, lies between countries. In our survey windows, the driest exposures fell on lowland West African countries with relatively low stunting (Senegal: 45% of months in drought, 17% stunted; Gambia: 36%, 18%; Burkina Faso: 33%, 18%). A cross-country model can't separate drought from everything else that differs between those countries.
+
+The drought coefficients also can't be read one at a time. The three measures are strongly correlated (mean SPEI and drought share, r = −0.82; worst month and drought share, r = −0.66; mean SPEI and worst month, r = 0.54). When predictors overlap like this, the lasso keeps one and zeros the others somewhat arbitrarily. OLS with all three gives contradictory signs. So a zero doesn't mean that aspect of drought is irrelevant. The question we can answer is whether the drought measures together add predictive value. We didn't test that directly, but with two of three dropped, the third pointing the wrong way, and all raw correlations below 0.08, they appear to add little.
+
+Urban status and elevation behave as expected. Urban–rural gaps in health services, water and diet are the usual explanation, and elevation likely stands in for a bundle of highland characteristics rather than altitude itself. None of these are causal estimates. The model learns which place features help predict stunting in unseen countries, not what would happen if a place got more or less rain.
+
+### Why the lasso and OLS perform the same
+There is almost nothing to regularize. Every penalty from 10^−10^ to 0.006 gives a CV RMSE of 0.2731–0.2732. At 0.077 and above, all coefficients are zero and CV RMSE jumps to 0.2783, exactly the baseline. With 12,115 training clusters and 9 predictors, OLS has little room to overfit, so the lasso's contribution is variable selection, not better prediction.
+
+The gap between CV and test RMSE (0.273 vs. 0.293) mostly reflects which countries were tested, not overfitting. The baseline rises about as much (0.278 to 0.295), so the test countries are simply harder to predict. Against its own baseline, the lasso's edge is 0.005 in CV and 0.002 on test.
+
+### Methodological lessons
+1. Use only features known at prediction time. Our first design used drought windows tied to each child's birth date, which a planner can't know for children not yet born. Calendar windows ending 6 months before the survey fixed that.
+2. Validation should mimic deployment. Holding out whole countries tests what we claim: performance in a new country. A random split would have put clusters from the same SPEI cell and food system on both sides and inflated performance. We stratified by country-level stunting quartiles, since grouped resampling needs one stratum per group.
+3. A baseline turns a number into a finding. A test RMSE of 0.293 looks like a working model until you see the baseline of 0.295. The comparison also has to be like with like: our first reading claimed a 0.021 gain by comparing CV error to test error.
+4. Lasso selections are unstable with correlated predictors. With drought measures correlated up to r = 0.82, which one survives is close to arbitrary.
+5. Effective sample size depends on how a predictor varies. SPEI's 0.5° grid means our 16,426 clusters share only 5,990 distinct drought values, and most drought variance is between countries. For drought, the model effectively learns from about 23 training countries, not 12,000 clusters.
+6. Preprocessing carries assumptions. KNN imputation fills gaps from the most similar training clusters on elevation, urban status and cropland. Without coordinates in the recipe, those are similar places, not nearby ones. Most imputed values (1,153 clusters) were `rainfed_share` where there's no cropland within 10 km, so the share is 0/0: undefined rather than missing. Setting it to 0 with a no-cropland flag would be more accurate. Since the lasso dropped `rainfed_share`, this likely had little effect.
+
+### Limitations
+The biggest limitation is structural: with one survey per country, we can't separate drought from place. Several data issues add uncertainty on top of that.
+
+| Issue | Effect |
+|:------|:-------|
+| First design scrapped | Birth-date windows weren't usable by planners. Rebuilding meant a new data script and a switch from classification (logistic, ROC AUC) to regression (RMSE). |
+| One snapshot per place | Drought varies mostly between countries, so the model compares countries, not drought years. |
+| Lost surveys | Congo, Liberia, Madagascar and Kenya's latest round had no GPS, and pre-2010 surveys were too old. 31 countries remained, 8 in the test set. |
+| Small clusters | A median of 4 children under 2 per cluster, and one-child clusters weigh as much as 20-child clusters in training. |
+| Cropland snapshot | MapSPAM 2020 is applied to surveys from 2010–2025. |
+| Cropland coverage gaps | All 232 Comoros clusters show zero cropland, likely a coverage gap. 1,153 clusters with zero cropland had their rainfed share imputed. |
+| Coarse and extreme drought values | The 0.5° grid can't tell neighbouring villages apart. 95 clusters have a worst month below −4 (as low as −9.4), far outside SPEI's usual range, and 28 had no SPEI at all. |
+| Possible survey collision in Mali | Mali averages 14 under-2s per cluster (most countries have 3–5), and one cluster has 52. If two Mali rounds were pooled, different villages may share one `cluster_id`. Not yet verified. |
+
+# References
+de Onis, M., & Branca, F. (2016). Childhood stunting: A global perspective. *Maternal & Child Nutrition, 12*(Suppl. 1), 12–26. <https://doi.org/10.1111/mcn.12231>
+
+Salim Ahmed Salim, E., & Hadju, V. (2026). Effectiveness of nutrition-specific interventions for reducing child stunting: A systematic review of evidence. *International Journal of Public Health, 71*, Article 1609291. <https://doi.org/10.3389/ijph.2026.1609291>
+
+Vicente-Serrano, S. M., Beguería, S., & López-Moreno, J. I. (2010). A multiscalar drought index sensitive to global warming: The standardized precipitation evapotranspiration index. *Journal of Climate, 23*(7), 1696–1718. <https://doi.org/10.1175/2009JCLI2909.1>
+
