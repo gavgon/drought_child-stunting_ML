@@ -2456,7 +2456,7 @@ vertical-align: -.125em;
 </section>
 <section id="why-not-logistic-regression" class="level3">
 <h3 class="anchored" data-anchor-id="why-not-logistic-regression">Why not logistic regression</h3>
-<p>Our first model (<code>ML_script.R</code>) predicted whether each child was stunted, a yes/no outcome, so we used a penalized logistic regression (linear LASSO failed because it needs a numeric outcome). We moved away from it for two reasons. First, the child-level setup relied on birth dates, which led us to redesign around places. Second, once our outcome became the share stunted, a number between 0 and 1, linear regression was the natural fit. We could have turned the share into a yes/no “high burden” flag (for example, 30% or more stunted) and kept logistic, but then a cluster at 29% would look the same as one at 0%.</p>
+<p>Our first model (<code>ML_script_median.R</code>) predicted whether each child was stunted, a yes/no outcome, so we used a penalized logistic regression (linear LASSO failed because it needs a numeric outcome). We moved away from it for two reasons. First, the child-level setup relied on birth dates, which led us to redesign around places. Second, once our outcome became the share stunted, a number between 0 and 1, linear regression was the natural fit. We could have turned the share into a yes/no “high burden” flag (for example, 30% or more stunted) and kept logistic, but then a cluster at 29% would look the same as one at 0%.</p>
 </section>
 <section id="why-lasso" class="level3">
 <h3 class="anchored" data-anchor-id="why-lasso">Why LASSO</h3>
@@ -2464,8 +2464,8 @@ vertical-align: -.125em;
 </section>
 <section id="imputation-median-to-knn" class="level3">
 <h3 class="anchored" data-anchor-id="imputation-median-to-knn">Imputation: Median to KNN</h3>
-<p>A few clusters have missing predictors. All three drought measures go missing together when a cluster falls in an SPEI cell with no data (usually water or coastline), some elevations are coded 9999, and the rainfed share is undefined where there’s no cropland nearby.</p>
-<p>Our first model used median imputation, which gives every missing value the same training median. That’s simple, but it means a highland farming cluster and a lowland urban one get identical drought values. For the cluster model, we switched to KNN imputation, which fills a missing value with the average from the most similar training clusters based on their other predictors (elevation, urban/rural, and cropland). Both are built into the recipe, so they only learn from training countries. Since few clusters have missing values, we expect this choice to have little effect on the results.</p>
+<p>Some clusters have missing predictors. All three drought measures go missing together when a cluster falls in an SPEI cell with no data (usually water or coastline), some elevations are coded 9999, and the rainfed share is undefined where there’s no cropland nearby.</p>
+<p>Our first model used median imputation, which gives every missing value the same training median. That’s simple, but it means a highland farming cluster and a lowland urban one get identical drought values. For the cluster model, we switched to KNN imputation, which fills a missing value with the average from the most similar training clusters based on their other predictors (elevation, urban/rural, and cropland). Both are built into the recipe, so they only learn from training countries. Since some clusters have missing values, we expect this choice to have little effect on the results.</p>
 </section>
 </section>
 </section>
