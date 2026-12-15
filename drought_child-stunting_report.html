@@ -2211,6 +2211,7 @@ vertical-align: -.125em;
   <li><a href="#motivation" id="toc-motivation" class="nav-link active" data-scroll-target="#motivation">Motivation</a></li>
   <li><a href="#methodology" id="toc-methodology" class="nav-link" data-scroll-target="#methodology">Methodology</a>
   <ul class="collapse">
+  <li><a href="#building-on-prior-work" id="toc-building-on-prior-work" class="nav-link" data-scroll-target="#building-on-prior-work">Building on prior work</a></li>
   <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a>
   <ul class="collapse">
   <li><a href="#why-clusters" id="toc-why-clusters" class="nav-link" data-scroll-target="#why-clusters">Why clusters</a></li>
@@ -2387,6 +2388,10 @@ vertical-align: -.125em;
 </section>
 <section id="methodology" class="level1">
 <h1>Methodology</h1>
+<section id="building-on-prior-work" class="level2">
+<h2 class="anchored" data-anchor-id="building-on-prior-work">Building on prior work</h2>
+<p>Our approach builds most directly on Cooper et al. (2019), who linked DHS anthropometry for more than 580,000 children in 53 countries to precipitation extremes and found that drought is associated with worse child nutrition, with effects shaped by how resilient local food systems are. Their goal was to estimate that association. Ours is to test whether drought and cropland data can predict stunting in a country a model has never seen, which is what a planner deciding where to send food aid would need. We focus on the first 1,000 days because growth faltering is concentrated before age two and changes little afterward (Victora et al., 2010), and because nutrition interventions are most effective when delivered early in that window (Salim Ahmed Salim &amp; Hadju, 2026). That led us to model stunting among children under 24 months and to measure drought over the 33 months from conception to age two.</p>
+</section>
 <section id="data" class="level2">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
 <p>We use three sources. Child outcomes come from the DHS Children’s Recode (KR) files, and cluster locations come from the matching DHS GPS (GE) files, both pulled with <code>rdhs</code>. For each Sub-Saharan African country, we kept the most recent standard DHS from 2010 or later that released GPS data, which gives us 31 surveys. We opted for 2010 as a starting point because it keeps every survey within about a decade of our cropland data and limits us to DHS-6 and later surveys, which define variables the same way. Drought comes from SPEIbase v2.11, a monthly 0.5° grid of the Standardized Precipitation-Evapotranspiration Index (<code>spei01</code>) that runs through December 2024. Cropland comes from MapSPAM 2020, which reports harvested area by crop on a roughly 9 km grid.</p>
@@ -2455,7 +2460,7 @@ vertical-align: -.125em;
 </section>
 <section id="why-lasso" class="level3">
 <h3 class="anchored" data-anchor-id="why-lasso">Why LASSO</h3>
-<p>We weren’t sure all of our predictors would be useful, and several are closely related (the three drought measures especially). LASSO adds a penalty on the size of the coefficients, which shrinks all of them toward zero and sets the weakest to exactly zero. That makes it a form of variable selection, and tuning the penalty with country-grouped cross-validation guards against overfitting to the training countries. We tuned the penalty with cross-validation, picked the one with the lowest RMSE, and compared it to a regular linear regression. We standardized all predictors first so the penalty treats them equally. One caveat: when predictors are highly correlated, LASSO tends to keep one and zero out the rest somewhat arbitrarily. A zero means the variable didn’t add anything beyond the ones that were kept, not that it’s unrelated to stunting.</p>
+<p>We weren’t sure all of our predictors would be useful, and several are closely related (the three drought measures especially). LASSO adds a penalty on the size of the coefficients, which shrinks all of them toward zero and sets the weakest to exactly zero. That makes it a form of variable selection, and tuning the penalty with country-grouped cross-validation guards against overfitting to the training countries. We held out entire countries since random splits overstate accuract when observations share location (Roberts et al., 2017). We tuned the penalty with cross-validation, picked the one with the lowest RMSE, and compared it to a regular linear regression. We standardized all predictors first so the penalty treats them equally. One caveat: when predictors are highly correlated, LASSO tends to keep one and zero out the rest somewhat arbitrarily. A zero means the variable didn’t add anything beyond the ones that were kept, not that it’s unrelated to stunting. This approach, as opposed to Ridge, was motivated by Tibshirani (1996).</p>
 </section>
 <section id="imputation-median-to-knn" class="level3">
 <h3 class="anchored" data-anchor-id="imputation-median-to-knn">Imputation: Median to KNN</h3>
@@ -2705,9 +2710,13 @@ vertical-align: -.125em;
 </section>
 <section id="references" class="level1">
 <h1>References</h1>
+<p>Cooper, M. W., Brown, M. E., Hochrainer-Stigler, S., Pflug, G., McCallum, I., Fritz, S., Silva, J., &amp; Zvoleff, A. (2019). Mapping the effects of drought on child stunting. <em>Proceedings of the National Academy of Sciences, 116</em>(35), 17219–17224. <a href="https://doi.org/10.1073/pnas.1905228116" class="uri">https://doi.org/10.1073/pnas.1905228116</a></p>
 <p>de Onis, M., &amp; Branca, F. (2016). Childhood stunting: A global perspective. <em>Maternal &amp; Child Nutrition, 12</em>(Suppl. 1), 12–26. <a href="https://doi.org/10.1111/mcn.12231" class="uri">https://doi.org/10.1111/mcn.12231</a></p>
+<p>Roberts, D. R., Bahn, V., Ciuti, S., Boyce, M. S., Elith, J., Guillera-Arroita, G., Hauenstein, S., Lahoz-Monfort, J. J., Schröder, B., Thuiller, W., Warton, D. I., Wintle, B. A., Hartig, F., &amp; Dormann, C. F. (2017). Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. <em>Ecography, 40</em>(8), 913–929. <a href="https://doi.org/10.1111/ecog.02881" class="uri">https://doi.org/10.1111/ecog.02881</a></p>
 <p>Salim Ahmed Salim, E., &amp; Hadju, V. (2026). Effectiveness of nutrition-specific interventions for reducing child stunting: A systematic review of evidence. <em>International Journal of Public Health, 71</em>, Article 1609291. <a href="https://doi.org/10.3389/ijph.2026.1609291" class="uri">https://doi.org/10.3389/ijph.2026.1609291</a></p>
+<p>Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. <em>Journal of the Royal Statistical Society: Series B (Methodological), 58</em>(1), 267–288. <a href="https://doi.org/10.1111/j.2517-6161.1996.tb02080.x" class="uri">https://doi.org/10.1111/j.2517-6161.1996.tb02080.x</a></p>
 <p>Vicente-Serrano, S. M., Beguería, S., &amp; López-Moreno, J. I. (2010). A multiscalar drought index sensitive to global warming: The standardized precipitation evapotranspiration index. <em>Journal of Climate, 23</em>(7), 1696–1718. <a href="https://doi.org/10.1175/2009JCLI2909.1" class="uri">https://doi.org/10.1175/2009JCLI2909.1</a></p>
+<p>Victora, C. G., de Onis, M., Hallal, P. C., Blössner, M., &amp; Shrimpton, R. (2010). Worldwide timing of growth faltering: Revisiting implications for interventions. <em>Pediatrics, 125</em>(3), e473–e480. <a href="https://doi.org/10.1542/peds.2009-1519" class="uri">https://doi.org/10.1542/peds.2009-1519</a></p>
 </section>
 
 </main>
