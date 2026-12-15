@@ -31,11 +31,78 @@ The top level documents included in this repo are:
 
 Aside from the top level documents, the repo is organized with the following folders.
 
+- **[project_resources](https://github.com/gavgon/drought_child-stunting_ML/tree/main/project_resources)**: Contains the final model specifications and data extraction scripts.
 
-At this stage of the project, the most important files live in the subdirectory **project_proposal**. Key files are:
+  - **data_script_survey.R**: The original data extraction script which pulls DHS data using the package `rdhs`, creates the original exposure windows (now unused due to a planner not having individual child information in advance), and joins SPEI and MapSPAM data. This script creates 'kids_merged.rds', the base merged dataset the rest of the project builds on.
+  
+  - **data_script_cluster.R**: The revised, *entirely author written*, data script which produces `clusters.rds` from `kids_merged.rds`. This script is what our final model is based on, as the data generated from `data_script_survey.R` was individual level, and not useful in our final model.
+  
+  - **ML_KNN_script.R**: The final machine learning script with a KNN imputation recipe and country groupings.
+  
+  - **final_project_outline.html**: An initial project results write up where we gathered results, brainstormed initial interpretations, and sought to look for a regional result.
+  
+  - **variance_script.R**: A script created to investigate why our results were null -- leading us to believe that cluster-level variation had significant sampling noise.
+
+- **[background_materials](https://github.com/gavgon/drought_child-stunting_ML/tree/main/background_materials)**
+
+  - **DHS_codebook.pdf**: The DHS-7 codebook, used by the authors to construct variables in `data_script_survey.R`.
+  
+  - Literature
+    - **Salim-Ahmed-Salim_2026_Stunting.pdf**: Used to inform nutrition windows for the model and motivate the project.
+  
+    - **de-onis_Maternal Child-Nutrition- 2016.pdf**: Used to gain understanding of stunting and global standards.
+    
+    - **global-nutrition-targets.pdf**: Used to motivate the project and understand nutrition and stunting.
+    
+    - **Vicente-Serrano_Drought-Index.pdf**: Used to select SPEI as our drought index and understand where to place drought cutoffs in windows.
+
+- **[legacy_resources](https://github.com/gavgon/drought_child-stunting_ML/tree/main/legacy_resources)**: Contains legacy resources from previously attempted models which had already been committed to Github.
+  
+  - **ML_KNN_script_bad.R**: A machine learning script which largely failed due to stratification
+  
+  - **ML_script_median.R**: A machine learning model which was rejected in favor of KNN imputation which imputed data from more similar clusters.
+  
+  - **final_project_outline.html**: A draft of the final project report.
+  
+  - **final_project_outline.qmd**: The Quarto document which produced the draft proposal.
+  
+  - **stretch_assignment07.qmd**: Class stretch exercise where data visualizations were originally created, models were tried and rejected, and more exploratory data analysis was tried.
+  
+  - **[project_proposal](https://github.com/gavgon/drought_child-stunting_ML/tree/main/legacy_resources/project_proposal)**
+    
+    - **gavin_eda.qmd**: Exploratory data analysis conducted during the proposal phase
+    
+    - **project-proposal.pdf**: The official project proposal.
+    
+    - **project-proposal.qmd**: The Quarto document which produces the proposal.
+
+## How to Reproduce the Analysis
+
+## Data
+- DHS data is restricted. In order to access DHS data, apply through [DHS](https://dhsprogram.com/), including the countries and GPS files in your request. Once approved, install the package `rdhs` and load your username in `data_script_survey.R` to replicate our results.
+
+- SPEI data is able to be freely downloaded from the [SPEI database](https://spei.csic.es/database.html). Place it in the data folder.
+
+- MapSpam 2020 data is able to be freely downloaded from [IFPRI](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/SWPENT). Once the whole dataverse is downloaded and unzipped, place it in the data folder.
+
+
+### Running the Code
+Open `drought_child-stunting_ML.Rproj` in RStudio, then run the scripts in `project_resources` in this order:
+
+1. `data_script_survey.R`
+2. `data_script_cluster.R`
+3. `ML_KNN_script.R`
+4. `variance_script.R`
+5. Render `drought_child-stunting_report.qmd`
+
+## Further Inquiries
+For questions, please contact the authors:
+
+- Gavin Gondalwala: gag103@georgetown.edu
+
+- Zheng Gu: zg252@georgetown.edu
+
+- Abhinav Dutt: ad2165@georgetown.edu
 
 
 
-- **project-proposal.pdf**: The official project proposal.
-
-- **project-proposal.qmd**: The Quarto document which produces the proposal.
