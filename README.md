@@ -55,6 +55,10 @@ Aside from the top level documents, the repo is organized with the following fol
     - **global-nutrition-targets.pdf**: Used to motivate the project and understand nutrition and stunting.
     
     - **Vicente-Serrano_Drought-Index.pdf**: Used to select SPEI as our drought index and understand where to place drought cutoffs in windows.
+    
+    - **tibshirani-1996.pdf**: Used as methodological inspiration for LASSO as opposed to Ridge regression.
+    
+    - **cooper-et-al-2019-mapping-the-effects-of-drought-on-child-stunting.pdf**: Used as inspiration for how to spatially compare the data relative to stunting.
 
 - **[legacy_resources](https://github.com/gavgon/drought_child-stunting_ML/tree/main/legacy_resources)**: Contains legacy resources from previously attempted models which had already been committed to Github.
   
